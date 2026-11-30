@@ -156,6 +156,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .info th{background:#f1f2f4;font-weight:700;white-space:nowrap;width:1%}
 .h3{font-weight:700;font-size:calc(var(--fs) * 1.05);display:flex;align-items:center;gap:2mm;margin-top:1mm}
 .h3::before{content:"";width:2.2mm;height:2.2mm;background:#111;transform:rotate(45deg);flex:none}
+.para.en{direction:ltr;text-align:left;font-size:calc(var(--fs) * .94);font-family:'Noto Sans','Segoe UI',Arial,sans-serif}
 .sgrid{width:100%;border-collapse:collapse;margin-top:3mm;font-size:calc(var(--fs) * .95)}
 .sgrid th{border:.3mm solid #8a8f98;background:#f1f2f4;font-weight:700;padding:1.2mm;width:33.3%}
 .sgrid td{border:.3mm solid #8a8f98;height:14mm}
@@ -893,9 +894,9 @@ const BUILTIN_TPLS = [
    to:'إلى / إدارة شؤون الموظفين   المحترمين ،،', title:'', subject:'طلب نقل كفالة وإقرار بتحمّل المقابل المالي',
    body:'أنا الموظف/ {اسم الموظف}[[، {الجنسية} الجنسية]]، وأحمل إقامة رقم ({رقم الإقامة})[[، ورقمي الوظيفي ({الرقم الوظيفي})]]، أرفع لكم طلب نقل كفالتي إلى {اسم الشركة}.\nوأقرّ بأنه في حال ظهور أي مقابل مالي مستحق عن الفترة السابقة (قبل نقل الكفالة) عند تجديد الإقامة، فإنني أتحمّلها كاملةً على حسابي الشخصي، دون أدنى مسؤولية على الشركة.\nوهذا إقرار مني بذلك، وعليه أوقّع بالموافقة.\nالاسم: {اسم الموظف}      التوقيع: ........................................',
    closing:'', approveTitle:'اعتماد الإدارة', approveName:'م/ لبنى الهمداني'},
-  {...HR_SIGN, id:'cleanliness-notice', ver:1, name:'تعميم النظافة ومسؤولية مخالفات البلدية', category:'طلبات داخلية', showNo:false, light:true, toPos:'afterSubject', salutation:'',
-   to:'إلى / مديري ومسؤولي الأقسام   المحترمين ،،', title:'', subject:'تعميم بشأن الالتزام بالنظافة وتحمّل مسؤولية مخالفات البلدية',
-   body:'نؤكد على أهمية الالتزام بمعايير النظافة العامة في جميع الأقسام، لما لها من أثر مباشر على سلامة العملاء والعاملين وسمعة الشركة، وللامتثال لاشتراطات البلدية والجهات الرقابية.\nوعليه، نؤكد على ما يلي:\n1. الحفاظ على نظافة القسم ومعداته ومنطقة العمل طوال ساعات التشغيل.\n2. الالتزام بجداول التنظيف والتعقيم المعتمدة وتوثيق تنفيذها.\n3. المتابعة اليومية من مسؤول القسم ومعالجة أي ملاحظة فور ظهورها.\nوفي حال زيارة البلدية أو أي جهة رقابية وتسجيل مخالفة بسبب تدنّي مستوى النظافة، فإن القسم المعني يتحمّل المسؤولية كاملةً عن المخالفة وما يترتب عليها نتيجةً للإهمال، وسيتم اتخاذ الإجراء النظامي بحق المقصّر وفقاً للائحة تنظيم العمل المعتمدة.',
+  {...HR_SIGN, id:'cleanliness-notice', ver:3, name:'تعميم النظافة (عربي / English) — فرع الكورنيش', category:'طلبات داخلية', showNo:false, light:true, toPos:'afterSubject', salutation:'',
+   to:'إلى / مسؤولي الأقسام — فرع ماما غزيل (الكورنيش)   المحترمين ،،', title:'', subject:'تعميم النظافة / Cleanliness Notice',
+   body:'نؤكد على الالتزام بنظافة القسم طوال ساعات التشغيل وفق جداول التنظيف المعتمدة، ومتابعتها يومياً من مسؤول القسم.\nوفي حال تسجيل البلدية مخالفة بسبب تدنّي مستوى النظافة، يتحمّل القسم المعني المسؤولية كاملةً نتيجةً للإهمال، ويُتخذ الإجراء النظامي بحق المقصّر.\nWe stress the need to keep your section clean at all times during operating hours, in line with the approved cleaning schedules, with daily follow-up by the section supervisor.\nShould the Municipality record a violation due to poor cleanliness, the section concerned shall bear full responsibility for the negligence, and the necessary action will be taken against the person at fault.',
    closing:'للعلم والالتزام،', approveTitle:'اعتماد الإدارة', approveName:'م/ لبنى الهمداني'},
   {...HR_SIGN, id:'final-settlement', ver:1, name:'تسوية مستحقات موظف (مخالصة نهائية)', category:'شؤون الموظفين', showNo:false, light:true, noSign:true, noImport:true, dense:true,
    to:'', title:'تسوية مستحقات موظف — Final Settlement', subject:'', salutation:'', closing:'',
@@ -1089,7 +1090,7 @@ function parseBody(text){
     if(/^[-•*]\s+/.test(l) || /^[-•]/.test(l)){
       if(!list){ list = []; out.push(list); }
       list.push(inline(l.replace(/^[-•*]\s*/, '')));
-    } else { list = null; out.push('<p class="para'+(/^التوقيع\s*[:：]/.test(l) ? ' sigline' : '')+'">'+inline(l)+'</p>'); }
+    } else { list = null; out.push('<p class="para'+(/^التوقيع\s*[:：]/.test(l) ? ' sigline' : '')+(/[A-Za-z]/.test(l) && !/[\u0600-\u06FF]/.test(l) ? ' en' : '')+'">'+inline(l)+'</p>'); }
   }
   return out.map(b => typeof b === 'string' ? b : b.table ? tableHtml(b.table) : b.ol ? '<ol class="num">'+b.map(x=>'<li>'+x+'</li>').join('')+'</ol>' : '<ul class="bul">'+b.map(x=>'<li>'+x+'</li>').join('')+'</ul>');
 }
@@ -2077,7 +2078,7 @@ function initCloud(){
 }
 
 /* ---------------- new version check ---------------- */
-const BUILD_ID = '20261130143640';
+const BUILD_ID = '20261130144259';
 async function checkForUpdate(){
   if(!/^https?:/.test(location.protocol)) return;
   try{
