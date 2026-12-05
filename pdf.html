@@ -315,6 +315,10 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
 .pi-hd.rs{right:-10px;bottom:-10px;cursor:nwse-resize}
 .pi-hd.ro{left:50%;top:-30px;margin-left:-9px;cursor:grab}
 .pi-badge{position:absolute;bottom:4px;inset-inline-end:4px;background:#1d6b3a;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px}
+.pi-cropstage{position:relative;flex:none;touch-action:none;user-select:none;box-shadow:0 4px 24px rgba(0,0,0,.25)}
+.pi-cropstage img{display:block;width:100%;height:100%;pointer-events:none}
+.pi-cropstage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pi-cp{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(35,63,153,.85);border:3px solid #fff;cursor:grab;touch-action:none;box-shadow:0 1px 6px rgba(0,0,0,.4)}
 .pi-empty{color:var(--muted);font-size:14px;text-align:center;padding:50px 10px;border:2px dashed var(--line);border-radius:12px}
 .pi-empty.drag{border-color:var(--accent);background:var(--accent-soft)}
 .pt-row{display:flex;gap:6px;flex-wrap:wrap}
@@ -399,6 +403,18 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   </div>
   <div class="pi-ed-body"><div class="pi-stage" id="piStage"></div></div>
 </div>
+<div class="pi-ed" id="piCrop" hidden>
+  <div class="pt-bar">
+    <b id="piCropTitle">تحديد الورقة</b>
+    <span class="pi-info">حرّك النقاط الأربع على زوايا الورقة ثم اضغط «قص الورقة»</span>
+    <span class="sp"></span>
+    <button class="btn sm" id="piCropAuto" type="button">🔍 تحديد تلقائي</button>
+    <button class="btn sm" id="piCropFull" type="button">الصورة كاملة</button>
+    <button class="btn sm" id="piCropCancel" type="button">✕ تخطي</button>
+    <button class="btn primary" id="piCropOk" type="button">✂️ قص الورقة</button>
+  </div>
+  <div class="pi-ed-body"><div class="pi-cropstage" id="piCropStage"></div></div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -462,12 +478,12 @@ function piRender(){
   PI.io = new IntersectionObserver(es => es.forEach(en => { if(en.isIntersecting){ PI.io.unobserve(en.target); piRenderThumb(en.target._it, en.target); } }), {root:$('.pi-wrap'), rootMargin:'400px'});
   PI.items.forEach((it, i) => {
     const d = document.createElement('div'); d.className = 'pi-pg' + (it.type === 'img' ? ' img' : ''); d.draggable = true; d._it = it;
-    d.innerHTML = '<span class="pi-no">'+(i+1)+'</span>'+(it.type === 'img' ? '<span class="pi-tag">صورة</span>' : '')+(it.ov && it.ov.length ? '<span class="pi-badge">🖼️ '+it.ov.length+'</span>' : '')+'<div class="pi-th"></div><div class="pi-nm">'+esc(it.type === 'img' ? it.name : it.type === 'blank' ? 'صفحة فارغة' : (PI.srcs[it.src].name + ' — ص ' + (it.idx+1)))+'</div><div class="pi-ac"><button type="button" data-a="up" title="تقديم">→</button><button type="button" data-a="dn" title="تأخير">←</button><button type="button" data-a="ed" title="وضع صور على الصفحة">✏️</button><button type="button" data-a="fx" title="تغيير تحسين الورقة">🎨</button><button type="button" data-a="rot" title="تدوير">↻</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
+    d.innerHTML = '<span class="pi-no">'+(i+1)+'</span>'+(it.type === 'img' ? '<span class="pi-tag">صورة</span>' : '')+(it.ov && it.ov.length ? '<span class="pi-badge">🖼️ '+it.ov.length+'</span>' : '')+'<div class="pi-th"></div><div class="pi-nm">'+esc(it.type === 'img' ? it.name : it.type === 'blank' ? 'صفحة فارغة' : (PI.srcs[it.src].name + ' — ص ' + (it.idx+1)))+'</div><div class="pi-ac"><button type="button" data-a="up" title="تقديم">→</button><button type="button" data-a="dn" title="تأخير">←</button><button type="button" data-a="ed" title="وضع صور على الصفحة">✏️</button><button type="button" data-a="fx" title="تغيير تحسين الورقة">🎨</button><button type="button" data-a="cr" title="قص وتحديد الورقة">✂️</button><button type="button" data-a="rot" title="تدوير">↻</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
     piSetThumb(it, d.querySelector('.pi-th'));
     d.querySelector('[data-a=up]').onclick = () => piMove(i, i-1);
     d.querySelector('[data-a=dn]').onclick = () => piMove(i, i+1);
-    if(it.type === 'img'){ d.querySelector('[data-a=ed]').remove(); d.querySelector('[data-a=fx]').onclick = async () => { const order = ['bw','gray','color','orig']; const m = order[(order.indexOf(it.mode || 'orig') + 1) % 4]; toast('جارٍ التحسين…'); await piApplyMode(it, m); piRender(); toast('التحسين: ' + ({bw:'أبيض وأسود',gray:'رمادي',color:'ألوان محسّنة',orig:'الأصلية'})[m]); }; }
-    else { d.querySelector('[data-a=fx]').remove(); d.querySelector('[data-a=ed]').onclick = () => piEdOpen(it); d.querySelector('.pi-th').ondblclick = () => piEdOpen(it); }
+    if(it.type === 'img'){ d.querySelector('[data-a=ed]').remove(); d.querySelector('[data-a=cr]').onclick = async () => { await piRecrop(it); piRender(); }; d.querySelector('[data-a=fx]').onclick = async () => { const order = ['bw','gray','color','orig']; const m = order[(order.indexOf(it.mode || 'orig') + 1) % 4]; toast('جارٍ التحسين…'); await piApplyMode(it, m); piRender(); toast('التحسين: ' + ({bw:'أبيض وأسود',gray:'رمادي',color:'ألوان محسّنة',orig:'الأصلية'})[m]); }; }
+    else { d.querySelector('[data-a=fx]').remove(); d.querySelector('[data-a=cr]').remove(); d.querySelector('[data-a=ed]').onclick = () => piEdOpen(it); d.querySelector('.pi-th').ondblclick = () => piEdOpen(it); }
     d.querySelector('[data-a=rot]').onclick = () => { it.rot = ((it.rot||0) + 90) % 360; piSetThumb(it, d.querySelector('.pi-th')); };
     d.querySelector('[data-a=rm]').onclick = () => { PI.items.splice(i, 1); piRender(); };
     d.ondragstart = e => { piDragFrom = i; d.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', 'pi'); }catch(_){} };
@@ -549,10 +565,94 @@ async function piApplyMode(it, mode){
   tc.width = Math.max(1, Math.round(img.naturalWidth*k)); tc.height = Math.max(1, Math.round(img.naturalHeight*k)); tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
   it.thumb = tc.toDataURL('image/jpeg', .7);
 }
+
+// ---- paper detection + perspective crop ----
+const PI_FULLQ = [[.03,.03],[.97,.03],[.97,.97],[.03,.97]];
+function piDetect(img){
+  const k = 320 / Math.max(img.naturalWidth, img.naturalHeight), w = Math.max(8, Math.round(img.naturalWidth*k)), h = Math.max(8, Math.round(img.naturalHeight*k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d', {willReadFrequently:true}); cx.drawImage(img, 0, 0, w, h);
+  const d = cx.getImageData(0,0,w,h).data; let g = new Float32Array(w*h);
+  for(let i = 0; i < w*h; i++) g[i] = d[i*4]*.299 + d[i*4+1]*.587 + d[i*4+2]*.114;
+  for(let pass = 0; pass < 2; pass++){ const o = new Float32Array(w*h); for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ let s = 0, n = 0; for(let yy = Math.max(0,y-1); yy <= Math.min(h-1,y+1); yy++) for(let xx = Math.max(0,x-1); xx <= Math.min(w-1,x+1); xx++){ s += g[yy*w+xx]; n++; } o[y*w+x] = s/n; } g = o; }
+  const hist = new Array(256).fill(0); for(let i = 0; i < g.length; i++) hist[Math.min(255, g[i]|0)]++;
+  let sum = 0; for(let i = 0; i < 256; i++) sum += i*hist[i]; let wB = 0, sB = 0, best = 0, th = 128;
+  for(let i = 0; i < 256; i++){ wB += hist[i]; if(!wB) continue; const wF = g.length - wB; if(!wF) break; sB += i*hist[i]; const mB = sB/wB, mF = (sum-sB)/wF, v = wB*wF*(mB-mF)*(mB-mF); if(v > best){ best = v; th = i; } }
+  const comp = bright => {
+    const seen = new Uint8Array(w*h), stack = new Int32Array(w*h); let top = null;
+    for(let s = 0; s < w*h; s++){
+      if(seen[s] || ((g[s] > th) !== bright)) continue;
+      let sp = 0, area = 0, tl = [1e9], tr = [-1e9], br = [-1e9], bl = [1e9], pTL, pTR, pBR, pBL; stack[sp++] = s; seen[s] = 1;
+      while(sp){ const q = stack[--sp], x = q % w, y = (q / w)|0; area++;
+        const a = x + y, b = x - y;
+        if(a < tl[0]){ tl[0] = a; pTL = [x,y]; } if(a > br[0]){ br[0] = a; pBR = [x,y]; } if(b > tr[0]){ tr[0] = b; pTR = [x,y]; } if(b < bl[0]){ bl[0] = b; pBL = [x,y]; }
+        if(x > 0){ const n = q-1; if(!seen[n] && ((g[n] > th) === bright)){ seen[n] = 1; stack[sp++] = n; } }
+        if(x < w-1){ const n = q+1; if(!seen[n] && ((g[n] > th) === bright)){ seen[n] = 1; stack[sp++] = n; } }
+        if(y > 0){ const n = q-w; if(!seen[n] && ((g[n] > th) === bright)){ seen[n] = 1; stack[sp++] = n; } }
+        if(y < h-1){ const n = q+w; if(!seen[n] && ((g[n] > th) === bright)){ seen[n] = 1; stack[sp++] = n; } } }
+      if(!top || area > top.area) top = {area, q:[pTL, pTR, pBR, pBL]};
+    }
+    return top;
+  };
+  const ok = r => r && r.area / (w*h) > .18 && r.area / (w*h) < .97;
+  let r = comp(true); if(!ok(r)){ const r2 = comp(false); if(ok(r2) || !r) r = r2; }
+  if(!ok(r)) return PI_FULLQ.map(p => p.slice());
+  return r.q.map(([x,y]) => [Math.min(1, Math.max(0, x / (w-1))), Math.min(1, Math.max(0, y / (h-1)))]);
+}
+function piSolve(A, b){ const n = b.length; for(let i = 0; i < n; i++){ let m = i; for(let r = i+1; r < n; r++) if(Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
+  for(let r = i+1; r < n; r++){ const f = A[r][i] / A[i][i]; for(let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } }
+  const x = new Array(n); for(let i = n-1; i >= 0; i--){ let s = b[i]; for(let c = i+1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; } return x; }
+async function piWarp(src, q){
+  const img = await piLoadImg(src); const SW = img.naturalWidth, SH = img.naturalHeight;
+  const P = q.map(([x,y]) => [x*SW, y*SH]), dist = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+  let W = Math.max(dist(P[0],P[1]), dist(P[3],P[2])), H = Math.max(dist(P[0],P[3]), dist(P[1],P[2])); const k = Math.min(1, 2400 / Math.max(W,H)); W = Math.max(16, Math.round(W*k)); H = Math.max(16, Math.round(H*k));
+  const dst = [[0,0],[W,0],[W,H],[0,H]], A = [], b = [];
+  for(let i = 0; i < 4; i++){ const [u,v] = dst[i], [x,y] = P[i]; A.push([u,v,1,0,0,0,-x*u,-x*v]); b.push(x); A.push([0,0,0,u,v,1,-y*u,-y*v]); b.push(y); }
+  const m = piSolve(A, b);
+  const sc = document.createElement('canvas'); sc.width = SW; sc.height = SH; const sx = sc.getContext('2d', {willReadFrequently:true}); sx.fillStyle = '#fff'; sx.fillRect(0,0,SW,SH); sx.drawImage(img, 0, 0);
+  const sd = sx.getImageData(0,0,SW,SH).data, oc = document.createElement('canvas'); oc.width = W; oc.height = H; const ox = oc.getContext('2d'), od = ox.createImageData(W,H), o = od.data;
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++){
+    const dn = m[6]*x + m[7]*y + 1, fx = (m[0]*x + m[1]*y + m[2]) / dn, fy = (m[3]*x + m[4]*y + m[5]) / dn, i = (y*W + x)*4;
+    if(fx < 0 || fy < 0 || fx >= SW-1 || fy >= SH-1){ o[i] = o[i+1] = o[i+2] = 255; o[i+3] = 255; continue; }
+    const x0 = fx|0, y0 = fy|0, ax = fx-x0, ay = fy-y0, p0 = (y0*SW + x0)*4, p1 = p0 + 4, p2 = p0 + SW*4, p3 = p2 + 4;
+    for(let ch = 0; ch < 3; ch++) o[i+ch] = (sd[p0+ch]*(1-ax) + sd[p1+ch]*ax) * (1-ay) + (sd[p2+ch]*(1-ax) + sd[p3+ch]*ax) * ay;
+    o[i+3] = 255; }
+  ox.putImageData(od, 0, 0); return {src:oc.toDataURL('image/jpeg', .93), w:W, h:H};
+}
+// crop dialog: resolves with the quad (fractions) or null when skipped
+function piCropAsk(src, quad, title){
+  return new Promise(async resolve => {
+    const img = await piLoadImg(src); const box = $('#piCrop'), stage = $('#piCropStage'); box.hidden = false; $('#piCropTitle').textContent = title || 'تحديد الورقة';
+    const sc = Math.min(Math.min(1000, window.innerWidth - 40) / img.naturalWidth, (window.innerHeight - 110) / img.naturalHeight);
+    const SW = Math.round(img.naturalWidth * sc), SH = Math.round(img.naturalHeight * sc); stage.style.width = SW + 'px'; stage.style.height = SH + 'px';
+    stage.innerHTML = '<img alt="" src="'+src+'"><svg viewBox="0 0 '+SW+' '+SH+'"><polygon fill="rgba(35,63,153,.18)" stroke="#2f6df6" stroke-width="2.5"/></svg>';
+    let Q = quad.map(p => p.slice()); const poly = stage.querySelector('polygon'), hs = [];
+    const draw = () => { poly.setAttribute('points', Q.map(p => (p[0]*SW) + ',' + (p[1]*SH)).join(' ')); hs.forEach((h, i) => { h.style.left = (Q[i][0]*SW) + 'px'; h.style.top = (Q[i][1]*SH) + 'px'; }); };
+    for(let i = 0; i < 4; i++){ const h = document.createElement('div'); h.className = 'pi-cp'; stage.appendChild(h); hs.push(h);
+      h.addEventListener('pointerdown', e => { e.preventDefault(); h.setPointerCapture(e.pointerId); const r = stage.getBoundingClientRect();
+        h.onpointermove = ev => { Q[i][0] = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)); Q[i][1] = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)); draw(); };
+        h.onpointerup = () => { h.onpointermove = h.onpointerup = null; }; }); }
+    draw();
+    const done = v => { box.hidden = true; $('#piCropOk').onclick = $('#piCropCancel').onclick = $('#piCropFull').onclick = $('#piCropAuto').onclick = null; resolve(v); };
+    $('#piCropOk').onclick = () => done(Q); $('#piCropCancel').onclick = () => done(null);
+    $('#piCropFull').onclick = () => { Q = PI_FULLQ.map(p => p.slice()); draw(); };
+    $('#piCropAuto').onclick = () => { Q = piDetect(img); draw(); };
+  });
+}
+async function piRecrop(it){
+  const full = it.full || it.orig, img = await piLoadImg(full);
+  const q = await piCropAsk(full, it.quad || piDetect(img), 'قص الورقة'); if(!q) return;
+  const r = await piWarp(full, q); it.full = full; it.quad = q; it.orig = r.src; it.origPng = false; it.w = r.w; it.h = r.h;
+  await piApplyMode(it, it.mode || 'orig');
+}
 $('#piScan').onchange = async e => {
   const files = [...e.target.files]; e.target.value = ''; const mode = $('#piScanMode').value;
   for(const f of files){
-    try{ toast('جارٍ معالجة الورقة…'); const it = await piPrepare(f); await piApplyMode(it, mode); PI.items.push(it); piRender(); }
+    try{
+      const it = await piPrepare(f); const img = await piLoadImg(it.orig);
+      const q = await piCropAsk(it.orig, piDetect(img), 'تحديد الورقة — ' + f.name);
+      toast('جارٍ معالجة الورقة…');
+      if(q){ const r = await piWarp(it.orig, q); it.full = it.orig; it.quad = q; it.orig = r.src; it.origPng = false; it.w = r.w; it.h = r.h; }
+      await piApplyMode(it, mode); PI.items.push(it); piRender(); }
     catch(err){ console.error(err); toast('تعذر قراءة الصورة: ' + f.name); }
   }
   toast('تمت إضافة ' + files.length + ' ورقة — رتّبها ثم احفظ PDF');
