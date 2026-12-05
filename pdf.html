@@ -361,6 +361,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     <b>ترتيب PDF وإضافة صور</b>
     <label class="btn sm primary">📂 إضافة PDF<input type="file" id="piPdf" accept="application/pdf" multiple></label>
     <label class="btn sm">🖼️ إضافة صور (صفحات)<input type="file" id="piImgs" accept="image/*" multiple></label>
+    <label class="btn sm primary">📷 سكان ورقة<input type="file" id="piScan" accept="image/*" capture="environment" multiple></label>
     <button class="btn sm" id="piBlank" type="button">📄 صفحة فارغة</button>
     <span class="pt-name" id="piName"></span>
     <span class="sp"></span>
@@ -372,6 +373,9 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     <div class="pi-top">
       <span class="pi-info" id="piInfo">أضف ملف PDF (أو أكثر) وصوراً، ثم رتّب الصفحات كما تريد.</span>
       <span class="sp"></span>
+      <label>تحسين السكان:
+        <select id="piScanMode"><option value="bw">أبيض وأسود نظيف</option><option value="gray">رمادي</option><option value="color">ألوان محسّنة</option><option value="orig">الصورة الأصلية</option></select>
+      </label>
       <label>مقاس صفحات الصور:
         <select id="piSize"><option value="file">مثل صفحات الملف</option><option value="a4">A4 (الاتجاه حسب الصورة)</option><option value="img">مقاس الصورة نفسها</option></select>
       </label>
@@ -458,11 +462,12 @@ function piRender(){
   PI.io = new IntersectionObserver(es => es.forEach(en => { if(en.isIntersecting){ PI.io.unobserve(en.target); piRenderThumb(en.target._it, en.target); } }), {root:$('.pi-wrap'), rootMargin:'400px'});
   PI.items.forEach((it, i) => {
     const d = document.createElement('div'); d.className = 'pi-pg' + (it.type === 'img' ? ' img' : ''); d.draggable = true; d._it = it;
-    d.innerHTML = '<span class="pi-no">'+(i+1)+'</span>'+(it.type === 'img' ? '<span class="pi-tag">صورة</span>' : '')+(it.ov && it.ov.length ? '<span class="pi-badge">🖼️ '+it.ov.length+'</span>' : '')+'<div class="pi-th"></div><div class="pi-nm">'+esc(it.type === 'img' ? it.name : it.type === 'blank' ? 'صفحة فارغة' : (PI.srcs[it.src].name + ' — ص ' + (it.idx+1)))+'</div><div class="pi-ac"><button type="button" data-a="up" title="تقديم">→</button><button type="button" data-a="dn" title="تأخير">←</button><button type="button" data-a="ed" title="وضع صور على الصفحة">✏️</button><button type="button" data-a="rot" title="تدوير">↻</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
+    d.innerHTML = '<span class="pi-no">'+(i+1)+'</span>'+(it.type === 'img' ? '<span class="pi-tag">صورة</span>' : '')+(it.ov && it.ov.length ? '<span class="pi-badge">🖼️ '+it.ov.length+'</span>' : '')+'<div class="pi-th"></div><div class="pi-nm">'+esc(it.type === 'img' ? it.name : it.type === 'blank' ? 'صفحة فارغة' : (PI.srcs[it.src].name + ' — ص ' + (it.idx+1)))+'</div><div class="pi-ac"><button type="button" data-a="up" title="تقديم">→</button><button type="button" data-a="dn" title="تأخير">←</button><button type="button" data-a="ed" title="وضع صور على الصفحة">✏️</button><button type="button" data-a="fx" title="تغيير تحسين الورقة">🎨</button><button type="button" data-a="rot" title="تدوير">↻</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
     piSetThumb(it, d.querySelector('.pi-th'));
     d.querySelector('[data-a=up]').onclick = () => piMove(i, i-1);
     d.querySelector('[data-a=dn]').onclick = () => piMove(i, i+1);
-    if(it.type === 'img') d.querySelector('[data-a=ed]').remove(); else { d.querySelector('[data-a=ed]').onclick = () => piEdOpen(it); d.querySelector('.pi-th').ondblclick = () => piEdOpen(it); }
+    if(it.type === 'img'){ d.querySelector('[data-a=ed]').remove(); d.querySelector('[data-a=fx]').onclick = async () => { const order = ['bw','gray','color','orig']; const m = order[(order.indexOf(it.mode || 'orig') + 1) % 4]; toast('جارٍ التحسين…'); await piApplyMode(it, m); piRender(); toast('التحسين: ' + ({bw:'أبيض وأسود',gray:'رمادي',color:'ألوان محسّنة',orig:'الأصلية'})[m]); }; }
+    else { d.querySelector('[data-a=fx]').remove(); d.querySelector('[data-a=ed]').onclick = () => piEdOpen(it); d.querySelector('.pi-th').ondblclick = () => piEdOpen(it); }
     d.querySelector('[data-a=rot]').onclick = () => { it.rot = ((it.rot||0) + 90) % 360; piSetThumb(it, d.querySelector('.pi-th')); };
     d.querySelector('[data-a=rm]').onclick = () => { PI.items.splice(i, 1); piRender(); };
     d.ondragstart = e => { piDragFrom = i; d.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', 'pi'); }catch(_){} };
@@ -502,8 +507,56 @@ async function piPrepare(file){
   const tc = document.createElement('canvas'); const k = 220 / Math.max(img.naturalWidth, img.naturalHeight);
   tc.width = Math.max(1, Math.round(img.naturalWidth*k)); tc.height = Math.max(1, Math.round(img.naturalHeight*k));
   const cx = tc.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0,0,tc.width,tc.height); cx.drawImage(img, 0, 0, tc.width, tc.height);
-  return {type:'img', name:file.name, src, png:isPng, w:img.naturalWidth, h:img.naturalHeight, rot:0, thumb:tc.toDataURL('image/jpeg', .7)};
+  return {type:'img', name:file.name, src, orig:src, origPng:isPng, mode:'orig', png:isPng, w:img.naturalWidth, h:img.naturalHeight, rot:0, thumb:tc.toDataURL('image/jpeg', .7)};
 }
+const piLoadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+// scanner-style enhancement: flatten uneven lighting by dividing by a blurred copy of the page
+async function piEnhance(src, mode){
+  const img = await piLoadImg(src); const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d', {willReadFrequently:true});
+  cx.fillStyle = '#fff'; cx.fillRect(0,0,W,H); cx.drawImage(img, 0, 0, W, H);
+  const id = cx.getImageData(0, 0, W, H), d = id.data;
+  // background estimate: tiny copy, 2 passes of max-ish smoothing via canvas scaling
+  const s = 24, bw = Math.max(2, Math.round(W / s)), bh = Math.max(2, Math.round(H / s));
+  const bc = document.createElement('canvas'); bc.width = bw; bc.height = bh; const bx = bc.getContext('2d', {willReadFrequently:true}); bx.imageSmoothingQuality = 'high'; bx.drawImage(c, 0, 0, bw, bh);
+  // dilate (take local max) so dark text does not darken the background estimate
+  const src0 = bx.getImageData(0,0,bw,bh).data, dil = new Uint8ClampedArray(src0.length);
+  for(let y = 0; y < bh; y++) for(let x = 0; x < bw; x++) for(let ch = 0; ch < 3; ch++){
+    let m = 0; for(let yy = Math.max(0,y-2); yy <= Math.min(bh-1,y+2); yy++) for(let xx = Math.max(0,x-2); xx <= Math.min(bw-1,x+2); xx++){ const v = src0[(yy*bw+xx)*4+ch]; if(v > m) m = v; }
+    dil[(y*bw+x)*4+ch] = m; }
+  const di = bx.createImageData(bw, bh); di.data.set(dil); for(let i = 3; i < di.data.length; i += 4) di.data[i] = 255; bx.putImageData(di, 0, 0);
+  const fc = document.createElement('canvas'); fc.width = W; fc.height = H; const fx = fc.getContext('2d', {willReadFrequently:true}); fx.imageSmoothingEnabled = true; fx.imageSmoothingQuality = 'high'; fx.drawImage(bc, 0, 0, W, H);
+  const bg = fx.getImageData(0, 0, W, H).data;
+  for(let i = 0; i < d.length; i += 4){
+    if(mode === 'color'){
+      for(let ch = 0; ch < 3; ch++){ let v = d[i+ch] / Math.max(40, bg[i+ch]) * 255; v = v > 235 ? 255 : v * 255 / 235; d[i+ch] = v > 255 ? 255 : v; }
+    }else{
+      const g = (d[i]*.299 + d[i+1]*.587 + d[i+2]*.114), b = Math.max(40, bg[i]*.299 + bg[i+1]*.587 + bg[i+2]*.114);
+      let v = g / b * 255; if(v > 255) v = 255;
+      if(mode === 'bw') v = v > 190 ? 255 : v < 120 ? v * .55 : (v - 120) / 70 * (255 - 66) + 66; else v = v > 225 ? 255 : v * 255 / 225;
+      d[i] = d[i+1] = d[i+2] = v;
+    }
+  }
+  cx.putImageData(id, 0, 0);
+  return {src:c.toDataURL('image/jpeg', .88), w:W, h:H};
+}
+async function piApplyMode(it, mode){
+  if(mode === 'orig'){ it.src = it.orig; it.png = it.origPng; }
+  else { const r = await piEnhance(it.orig, mode); it.src = r.src; it.png = false; }
+  it.mode = mode;
+  const img = await piLoadImg(it.src); const tc = document.createElement('canvas'); const k = 220 / Math.max(img.naturalWidth, img.naturalHeight);
+  tc.width = Math.max(1, Math.round(img.naturalWidth*k)); tc.height = Math.max(1, Math.round(img.naturalHeight*k)); tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+  it.thumb = tc.toDataURL('image/jpeg', .7);
+}
+$('#piScan').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''; const mode = $('#piScanMode').value;
+  for(const f of files){
+    try{ toast('جارٍ معالجة الورقة…'); const it = await piPrepare(f); await piApplyMode(it, mode); PI.items.push(it); piRender(); }
+    catch(err){ console.error(err); toast('تعذر قراءة الصورة: ' + f.name); }
+  }
+  toast('تمت إضافة ' + files.length + ' ورقة — رتّبها ثم احفظ PDF');
+};
 $('#piImgs').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
   for(const f of files){
