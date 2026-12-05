@@ -288,6 +288,20 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
 .pt-lib button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .pt-lib img{width:100%;height:56px;object-fit:contain}
 .pt-lib span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi-wrap{flex:1;overflow:auto;padding:18px;display:grid;gap:14px;align-content:start;max-width:980px;width:100%;margin:0 auto}
+.pi-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.pi-card h3{margin:0;font-size:14px}
+.pi-info{font-size:13px;color:var(--muted)}
+.pi-opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px}
+.pi-opts select,.pi-opts input[type=number]{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit}
+.pi-opts input[type=number]{width:80px}
+.pi-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pi-it{border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px;display:grid;gap:4px;text-align:center;font-size:11.5px}
+.pi-it img{width:100%;height:110px;object-fit:contain;background:#f3f3f3;border-radius:6px}
+.pi-it .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.pi-it .ac{display:flex;gap:4px;justify-content:center}
+.pi-it .ac button{border:1px solid var(--line);background:var(--field);border-radius:6px;padding:2px 8px;cursor:pointer;font:inherit}
+.pi-empty{color:var(--muted);font-size:13px}
 .pt-row{display:flex;gap:6px;flex-wrap:wrap}
 .pt-sel{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--field)}
 .pt-sel[hidden]{display:none!important}
@@ -336,6 +350,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   <span class="cloud" id="cloudBadge" title="">وضع محلي</span>
   <button class="btn sm" id="btnLogout" type="button" hidden>خروج</button>
   <button class="btn" id="btnPdfTool" type="button" title="ضع ختماً أو توقيعاً على أي ملف PDF">🖋️ ختم PDF</button>
+  <button class="btn" id="btnPdfImg" type="button" title="أضف صوراً كصفحات جديدة إلى ملف PDF كبير">🖼️ صور إلى PDF</button>
   <button class="btn" id="btnNew" type="button">خطاب جديد</button>
   <button class="btn" id="btnSave" type="button">حفظ في السجل</button>
   <button class="btn" id="btnPrint" type="button">
@@ -450,6 +465,40 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   </form>
 </dialog>
 
+<div class="ptool" id="pimg" hidden>
+  <div class="pt-bar">
+    <b>إضافة صور إلى ملف PDF</b>
+    <span class="pt-name" id="piName"></span>
+    <span class="sp"></span>
+    <button class="btn primary" id="piSave" type="button" disabled>⬇️ حفظ PDF الجديد</button>
+    <button class="btn sm" id="piClose" type="button">✕ إغلاق</button>
+  </div>
+  <div class="pi-wrap">
+    <div class="pi-card">
+      <h3>١) ملف PDF</h3>
+      <div class="pt-row"><label class="btn primary">📂 اختيار ملف PDF<input type="file" id="piPdf" accept="application/pdf"></label></div>
+      <div class="pi-info" id="piInfo">لم يتم اختيار ملف بعد. يمكن أن يكون الملف كبيراً — لا يتم عرضه بل تُضاف الصفحات إليه مباشرة.</div>
+    </div>
+    <div class="pi-card">
+      <h3>٢) الصور (كل صورة تصبح صفحة جديدة)</h3>
+      <div class="pt-row"><label class="btn">🖼️ إضافة صور<input type="file" id="piImgs" accept="image/*" multiple></label></div>
+      <div class="pi-list" id="piList"><div class="pi-empty">لم تُضف صور بعد.</div></div>
+    </div>
+    <div class="pi-card">
+      <h3>٣) الإعدادات</h3>
+      <div class="pi-opts">
+        <label>مكان الإضافة:
+          <select id="piPos"><option value="end">في آخر الملف</option><option value="start">في أول الملف</option><option value="after">بعد الصفحة رقم…</option></select>
+        </label>
+        <label id="piAfterBox" hidden><input type="number" id="piAfter" min="1" value="1"></label>
+        <label>مقاس الصفحة:
+          <select id="piSize"><option value="file">مثل صفحات الملف</option><option value="a4">A4 (الاتجاه حسب الصورة)</option><option value="img">مقاس الصورة نفسها</option></select>
+        </label>
+        <label><input type="checkbox" id="piMargin" checked> هامش حول الصورة</label>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="ptool" id="ptool" hidden>
   <div class="pt-bar">
     <b>أداة ختم وتوقيع PDF</b>
@@ -2088,7 +2137,7 @@ function initCloud(){
 }
 
 /* ---------------- new version check ---------------- */
-const BUILD_ID = '20261205105352';
+const BUILD_ID = '20261205144709';
 async function checkForUpdate(){
   if(!/^https?:/.test(location.protocol)) return;
   try{
@@ -2441,6 +2490,88 @@ $('#sgSave').onclick = async () => {
 $('#sgPng').onclick = async () => {
   await sgDraw(); const a = document.createElement('a'); a.href = $('#sgCanvas').toDataURL('image/png'); a.download = sgLabel() + '.png';
   document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ================= add images as pages to a big PDF ================= */
+const PI = {bytes:null, name:'', pages:0, imgs:[]};
+function piRefresh(){
+  const list = $('#piList');
+  if(!PI.imgs.length) list.innerHTML = '<div class="pi-empty">لم تُضف صور بعد.</div>';
+  else {
+    list.innerHTML = '';
+    PI.imgs.forEach((im, i) => {
+      const d = document.createElement('div'); d.className = 'pi-it';
+      d.innerHTML = '<img alt="" src="'+im.thumb+'"><div class="nm">'+(i+1)+'. '+esc(im.name)+'</div><div class="ac"><button type="button" data-a="up" title="قبل">→</button><button type="button" data-a="dn" title="بعد">←</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
+      d.querySelector('[data-a=up]').onclick = () => { if(i > 0){ [PI.imgs[i-1], PI.imgs[i]] = [PI.imgs[i], PI.imgs[i-1]]; piRefresh(); } };
+      d.querySelector('[data-a=dn]').onclick = () => { if(i < PI.imgs.length-1){ [PI.imgs[i+1], PI.imgs[i]] = [PI.imgs[i], PI.imgs[i+1]]; piRefresh(); } };
+      d.querySelector('[data-a=rm]').onclick = () => { PI.imgs.splice(i, 1); piRefresh(); };
+      list.appendChild(d);
+    });
+  }
+  $('#piSave').disabled = !(PI.bytes && PI.imgs.length);
+  const a = $('#piAfter'); if(PI.pages) a.max = PI.pages;
+}
+$('#btnPdfImg').onclick = () => { $('#pimg').hidden = false; document.body.style.overflow = 'hidden'; ptLibs().catch(e => toast(e.message)); };
+$('#piClose').onclick = () => { $('#pimg').hidden = true; document.body.style.overflow = ''; };
+$('#piPos').onchange = () => { $('#piAfterBox').hidden = $('#piPos').value !== 'after'; };
+$('#piPdf').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  $('#piInfo').textContent = 'جارٍ فتح الملف…';
+  try{
+    await ptLibs();
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const doc = await PDFLib.PDFDocument.load(bytes, {ignoreEncryption:true, updateMetadata:false});
+    PI.bytes = bytes; PI.name = f.name.replace(/\.pdf$/i, ''); PI.pages = doc.getPageCount();
+    $('#piName').textContent = f.name;
+    $('#piInfo').textContent = 'عدد الصفحات: ' + PI.pages + ' — الحجم: ' + (f.size/1048576).toFixed(1) + ' ميجابايت';
+  }catch(err){ console.error(err); PI.bytes = null; $('#piInfo').textContent = 'تعذر فتح الملف: ' + (err.message || err); }
+  piRefresh();
+};
+async function piPrepare(file){
+  const isPng = /png/i.test(file.type);
+  const src = await readImage(file, 3000, isPng ? 'image/png' : 'image/jpeg', .92);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const tc = document.createElement('canvas'); const k = 160 / Math.max(img.naturalWidth, img.naturalHeight);
+  tc.width = Math.max(1, Math.round(img.naturalWidth*k)); tc.height = Math.max(1, Math.round(img.naturalHeight*k));
+  const cx = tc.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0,0,tc.width,tc.height); cx.drawImage(img, 0, 0, tc.width, tc.height);
+  return {name:file.name, src, png:isPng, w:img.naturalWidth, h:img.naturalHeight, thumb:tc.toDataURL('image/jpeg', .7)};
+}
+$('#piImgs').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for(const f of files){
+    try{ PI.imgs.push(await piPrepare(f)); piRefresh(); }
+    catch(err){ console.error(err); toast('تعذر قراءة الصورة: ' + f.name); }
+  }
+};
+const piDataBytes = s => { const b = atob(s.split(',')[1]); const u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return u; };
+$('#piSave').onclick = async () => {
+  const btn = $('#piSave'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'جارٍ الحفظ…';
+  try{
+    await ptLibs();
+    const doc = await PDFLib.PDFDocument.load(PI.bytes, {ignoreEncryption:true, updateMetadata:false});
+    const n = doc.getPageCount();
+    const pos = $('#piPos').value;
+    let at = pos === 'start' ? 0 : pos === 'after' ? Math.min(n, Math.max(0, (parseInt($('#piAfter').value, 10) || 1))) : n;
+    const mode = $('#piSize').value, margin = $('#piMargin').checked ? 28 : 0;
+    const ref = doc.getPage(0).getSize();
+    for(const im of PI.imgs){
+      const emb = im.png ? await doc.embedPng(piDataBytes(im.src)) : await doc.embedJpg(piDataBytes(im.src));
+      let W, H;
+      if(mode === 'file'){ W = ref.width; H = ref.height; }
+      else if(mode === 'a4'){ [W, H] = im.w > im.h ? [841.89, 595.28] : [595.28, 841.89]; }
+      else { const k = 595 / Math.max(im.w, im.h) * (im.w >= im.h ? 1.41 : 1); W = im.w * k; H = im.h * k; }
+      const page = doc.insertPage(at++, [W, H]);
+      const s = Math.min((W - 2*margin) / im.w, (H - 2*margin) / im.h);
+      const w = im.w * s, h = im.h * s;
+      page.drawImage(emb, {x:(W - w)/2, y:(H - h)/2, width:w, height:h});
+    }
+    const out = await doc.save();
+    const url = URL.createObjectURL(new Blob([out], {type:'application/pdf'}));
+    const a = document.createElement('a'); a.href = url; a.download = PI.name + ' - مع صور.pdf';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000);
+    toast('تم حفظ الملف الجديد (' + doc.getPageCount() + ' صفحة)');
+  }catch(err){ console.error(err); toast('تعذر الحفظ: ' + (err.message || err)); }
+  finally{ btn.disabled = false; btn.textContent = old; piRefresh(); }
 };
 </script>
 </body>
