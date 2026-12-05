@@ -301,6 +301,20 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
 .pi-ac{display:flex;gap:4px;justify-content:center}
 .pi-ac button{border:1px solid var(--line);background:var(--field);color:inherit;border-radius:6px;padding:2px 8px;cursor:pointer;font:inherit}
 .pi-ac button:hover{border-color:var(--accent)}
+.pi-ed{position:fixed;inset:0;z-index:60;background:var(--desk);display:flex;flex-direction:column}
+.pi-ed[hidden]{display:none!important}
+.pi-ed label.btn input{display:none}
+.pi-ed-body{flex:1;overflow:auto;padding:18px;display:flex;justify-content:center;align-items:flex-start}
+.pi-stage{position:relative;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.25);touch-action:none;flex:none}
+.pi-stage canvas{display:block;width:100%;height:100%}
+.pi-ov{position:absolute;transform:translate(-50%,-50%);cursor:move;touch-action:none}
+.pi-ov img{width:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.pi-ov.sel{outline:2px solid var(--accent)}
+.pi-hd{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid #fff;display:none;touch-action:none}
+.pi-ov.sel .pi-hd{display:block}
+.pi-hd.rs{right:-10px;bottom:-10px;cursor:nwse-resize}
+.pi-hd.ro{left:50%;top:-30px;margin-left:-9px;cursor:grab}
+.pi-badge{position:absolute;bottom:4px;inset-inline-end:4px;background:#1d6b3a;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px}
 .pi-empty{color:var(--muted);font-size:14px;text-align:center;padding:50px 10px;border:2px dashed var(--line);border-radius:12px}
 .pi-empty.drag{border-color:var(--accent);background:var(--accent-soft)}
 .pt-row{display:flex;gap:6px;flex-wrap:wrap}
@@ -346,7 +360,8 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   <div class="pt-bar">
     <b>ترتيب PDF وإضافة صور</b>
     <label class="btn sm primary">📂 إضافة PDF<input type="file" id="piPdf" accept="application/pdf" multiple></label>
-    <label class="btn sm">🖼️ إضافة صور<input type="file" id="piImgs" accept="image/*" multiple></label>
+    <label class="btn sm">🖼️ إضافة صور (صفحات)<input type="file" id="piImgs" accept="image/*" multiple></label>
+    <button class="btn sm" id="piBlank" type="button">📄 صفحة فارغة</button>
     <span class="pt-name" id="piName"></span>
     <span class="sp"></span>
     <button class="btn sm" id="piReset" type="button" disabled>مسح الكل</button>
@@ -362,9 +377,23 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       </label>
       <label><input type="checkbox" id="piMargin" checked> هامش حول الصورة</label>
     </div>
-    <p class="pi-hint">اسحب أي صفحة وأفلتها في المكان الذي تريده (أو استخدم الأسهم). ↻ تدوير — ✕ حذف الصفحة. الصور ذات الإطار الملوّن ستصبح صفحات جديدة.</p>
+    <p class="pi-hint">اسحب أي صفحة وأفلتها في المكان الذي تريده (أو استخدم الأسهم). ✏️ لوضع صور على الصفحة بالمكان والحجم الذي تريده — ↻ تدوير — ✕ حذف. الصور ذات الإطار الملوّن تصبح صفحات كاملة.</p>
     <div class="pi-grid" id="piGrid"></div>
   </div>
+</div>
+<div class="pi-ed" id="piEd" hidden>
+  <div class="pt-bar">
+    <b id="piEdTitle">تحرير الصفحة</b>
+    <label class="btn sm primary">🖼️ إضافة صورة<input type="file" id="piEdFile" accept="image/*" multiple></label>
+    <button class="btn sm" id="piEdBig" type="button" disabled>＋ تكبير</button>
+    <button class="btn sm" id="piEdSmall" type="button" disabled>－ تصغير</button>
+    <button class="btn sm" id="piEdRot" type="button" disabled>↻ تدوير</button>
+    <button class="btn sm" id="piEdDel" type="button" disabled>✕ حذف الصورة</button>
+    <span class="sp"></span>
+    <span class="pi-info">اسحب الصورة لأي مكان — النقطة السفلية للتكبير والعلوية للتدوير</span>
+    <button class="btn primary" id="piEdDone" type="button">✓ تم</button>
+  </div>
+  <div class="pi-ed-body"><div class="pi-stage" id="piStage"></div></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -415,6 +444,7 @@ function piRenderThumb(it, holder){
   });
 }
 function piSetThumb(it, box){
+  if(it.type === 'blank'){ box.innerHTML = '<span class="ld">صفحة فارغة</span>'; box.style.transform = ''; return; }
   if(it.thumb && it.thumb !== 'x'){ box.innerHTML = '<img alt="" draggable="false" src="'+it.thumb+'">'; box.firstChild.style.transform = 'rotate('+(it.rot||0)+'deg)'; }
   else box.innerHTML = '<span class="ld">'+(it.thumb === 'x' ? 'تعذّر العرض' : '…')+'</span>';
 }
@@ -428,10 +458,11 @@ function piRender(){
   PI.io = new IntersectionObserver(es => es.forEach(en => { if(en.isIntersecting){ PI.io.unobserve(en.target); piRenderThumb(en.target._it, en.target); } }), {root:$('.pi-wrap'), rootMargin:'400px'});
   PI.items.forEach((it, i) => {
     const d = document.createElement('div'); d.className = 'pi-pg' + (it.type === 'img' ? ' img' : ''); d.draggable = true; d._it = it;
-    d.innerHTML = '<span class="pi-no">'+(i+1)+'</span>'+(it.type === 'img' ? '<span class="pi-tag">صورة</span>' : '')+'<div class="pi-th"></div><div class="pi-nm">'+esc(it.type === 'img' ? it.name : (PI.srcs[it.src].name + ' — ص ' + (it.idx+1)))+'</div><div class="pi-ac"><button type="button" data-a="up" title="تقديم">→</button><button type="button" data-a="dn" title="تأخير">←</button><button type="button" data-a="rot" title="تدوير">↻</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
+    d.innerHTML = '<span class="pi-no">'+(i+1)+'</span>'+(it.type === 'img' ? '<span class="pi-tag">صورة</span>' : '')+(it.ov && it.ov.length ? '<span class="pi-badge">🖼️ '+it.ov.length+'</span>' : '')+'<div class="pi-th"></div><div class="pi-nm">'+esc(it.type === 'img' ? it.name : it.type === 'blank' ? 'صفحة فارغة' : (PI.srcs[it.src].name + ' — ص ' + (it.idx+1)))+'</div><div class="pi-ac"><button type="button" data-a="up" title="تقديم">→</button><button type="button" data-a="dn" title="تأخير">←</button><button type="button" data-a="ed" title="وضع صور على الصفحة">✏️</button><button type="button" data-a="rot" title="تدوير">↻</button><button type="button" data-a="rm" title="حذف">✕</button></div>';
     piSetThumb(it, d.querySelector('.pi-th'));
     d.querySelector('[data-a=up]').onclick = () => piMove(i, i-1);
     d.querySelector('[data-a=dn]').onclick = () => piMove(i, i+1);
+    if(it.type === 'img') d.querySelector('[data-a=ed]').remove(); else { d.querySelector('[data-a=ed]').onclick = () => piEdOpen(it); d.querySelector('.pi-th').ondblclick = () => piEdOpen(it); }
     d.querySelector('[data-a=rot]').onclick = () => { it.rot = ((it.rot||0) + 90) % 360; piSetThumb(it, d.querySelector('.pi-th')); };
     d.querySelector('[data-a=rm]').onclick = () => { PI.items.splice(i, 1); piRender(); };
     d.ondragstart = e => { piDragFrom = i; d.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', 'pi'); }catch(_){} };
@@ -453,7 +484,7 @@ async function piAddPdf(f){
   const doc = await PDFLib.PDFDocument.load(bytes, {ignoreEncryption:true, updateMetadata:false});
   const n = doc.getPageCount();
   const pdfjs = await pdfjsLib.getDocument({data:bytes.slice(), cMapUrl:piBase+'cmaps/', cMapPacked:true, standardFontDataUrl:piBase+'standard_fonts/'}).promise;
-  const si = PI.srcs.push({name:f.name.replace(/\.pdf$/i, ''), bytes, pdfjs, size:f.size}) - 1;
+  const p0 = doc.getPage(0).getSize(); const si = PI.srcs.push({name:f.name.replace(/\.pdf$/i, ''), bytes, pdfjs, size:f.size, size0:p0}) - 1;
   for(let i = 0; i < n; i++) PI.items.push({type:'pdf', src:si, idx:i, rot:0});
   piRender();
 }
@@ -490,6 +521,76 @@ piDrop.addEventListener('drop', async e => {
     catch(err){ console.error(err); toast('تعذر فتح ' + f.name); }
   }
 });
+
+$('#piBlank').onclick = () => { PI.items.push({type:'blank', rot:0, ov:[]}); piRender(); };
+let piEdIt = null, piEdSel = null;
+async function piEdOpen(it){
+  piEdIt = it; piEdSel = null; it.ov = it.ov || [];
+  $('#piEd').hidden = false; const stage = $('#piStage'); stage.innerHTML = '';
+  $('#piEdTitle').textContent = it.type === 'blank' ? 'تحرير صفحة فارغة' : 'تحرير: ' + PI.srcs[it.src].name + ' — ص ' + (it.idx + 1);
+  const avail = Math.min(980, window.innerWidth - 40);
+  let wpx, hpx, canvas;
+  try{
+    await ptLibs();
+    if(it.type === 'pdf'){
+      const pg = await PI.srcs[it.src].pdfjs.getPage(it.idx + 1); const rot = (((pg.rotate + (it.rot||0)) % 360) + 360) % 360;
+      const v0 = pg.getViewport({scale:1, rotation:rot}); const sc = avail / v0.width * (window.devicePixelRatio > 1 ? 1.5 : 1);
+      const vp = pg.getViewport({scale:sc, rotation:rot}); canvas = document.createElement('canvas'); canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+      const cx = canvas.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0,0,canvas.width,canvas.height);
+      await pg.render({canvasContext:cx, viewport:vp}).promise;
+      wpx = avail; hpx = avail * canvas.height / canvas.width;
+    }else{
+      const r = piRefSize(); wpx = Math.min(avail, 760); hpx = wpx * r.height / r.width;
+    }
+  }catch(e){ console.error(e); toast('تعذر عرض الصفحة'); $('#piEd').hidden = true; return; }
+  stage.style.width = wpx + 'px'; stage.style.height = hpx + 'px'; if(canvas) stage.appendChild(canvas);
+  it.ov.forEach(o => piEdMake(o)); piEdBtns();
+}
+function piRefSize(){
+  const f = PI.items.find(x => x.type === 'pdf');
+  if(f){ const s = PI.srcs[f.src]; return s.size0 || {width:595.28, height:841.89}; }
+  return {width:595.28, height:841.89};
+}
+function piEdBtns(){ ['Big','Small','Rot','Del'].forEach(k => $('#piEd'+k).disabled = !piEdSel); }
+function piEdPlace(o){ const el = o._el; el.style.left = (o.x*100) + '%'; el.style.top = (o.y*100) + '%'; el.style.width = (o.w*100) + '%'; el.style.transform = 'translate(-50%,-50%) rotate(' + o.rot + 'deg)'; }
+function piEdSelect(o){ piEdSel = o; $('#piStage').querySelectorAll('.pi-ov').forEach(e => e.classList.toggle('sel', e === (o && o._el))); piEdBtns(); }
+function piEdMake(o){
+  const stage = $('#piStage'); const el = document.createElement('div'); el.className = 'pi-ov'; o._el = el;
+  el.innerHTML = '<img alt="" draggable="false" src="'+o.src+'"><div class="pi-hd rs"></div><div class="pi-hd ro"></div>';
+  stage.appendChild(el); piEdPlace(o);
+  const R = () => stage.getBoundingClientRect();
+  el.addEventListener('pointerdown', e => {
+    if(e.target.classList.contains('pi-hd')) return; e.preventDefault(); piEdSelect(o); el.setPointerCapture(e.pointerId);
+    const r = R(), sx = e.clientX, sy = e.clientY, ox = o.x, oy = o.y;
+    el.onpointermove = ev => { o.x = Math.min(1, Math.max(0, ox + (ev.clientX - sx) / r.width)); o.y = Math.min(1, Math.max(0, oy + (ev.clientY - sy) / r.height)); piEdPlace(o); };
+    el.onpointerup = () => { el.onpointermove = el.onpointerup = null; };
+  });
+  const hd = (cls, fn) => { const h = el.querySelector(cls); h.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); piEdSelect(o); h.setPointerCapture(e.pointerId);
+    const r = R(), cx = r.left + o.x*r.width, cy = r.top + o.y*r.height, d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, w0 = o.w;
+    h.onpointermove = ev => fn(ev, cx, cy, d0, w0); h.onpointerup = () => { h.onpointermove = h.onpointerup = null; }; }); };
+  hd('.rs', (ev, cx, cy, d0, w0) => { o.w = Math.min(1.5, Math.max(.03, w0 * Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0)); piEdPlace(o); });
+  hd('.ro', (ev, cx, cy) => { let a = Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI + 90; if(Math.abs(a % 90) < 4 || Math.abs(a % 90) > 86) a = Math.round(a / 90) * 90; o.rot = a; piEdPlace(o); });
+  piEdSelect(o);
+}
+$('#piStage').addEventListener('pointerdown', e => { if(e.target.id === 'piStage' || e.target.tagName === 'CANVAS') piEdSelect(null); });
+$('#piEdFile').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for(const f of files){
+    try{
+      const png = /png/i.test(f.type); const src = await readImage(f, 1600, png ? 'image/png' : 'image/jpeg', .9);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+      const o = {src, png, ar:img.naturalHeight / img.naturalWidth, x:.5, y:.5, w:Math.min(.5, .5 / Math.max(1, img.naturalHeight / img.naturalWidth * 1.4)), rot:0};
+      piEdIt.ov.push(o); piEdMake(o);
+    }catch(err){ console.error(err); toast('تعذر قراءة الصورة'); }
+  }
+};
+$('#piEdBig').onclick = () => { if(piEdSel){ piEdSel.w = Math.min(1.5, piEdSel.w * 1.1); piEdPlace(piEdSel); } };
+$('#piEdSmall').onclick = () => { if(piEdSel){ piEdSel.w = Math.max(.03, piEdSel.w / 1.1); piEdPlace(piEdSel); } };
+$('#piEdRot').onclick = () => { if(piEdSel){ piEdSel.rot = ((Math.round(piEdSel.rot / 90) * 90) + 90) % 360; piEdPlace(piEdSel); } };
+$('#piEdDel').onclick = () => { if(piEdSel){ piEdSel._el.remove(); piEdIt.ov.splice(piEdIt.ov.indexOf(piEdSel), 1); piEdSelect(null); } };
+document.addEventListener('keydown', e => { if(!$('#piEd').hidden && (e.key === 'Delete' || e.key === 'Backspace') && piEdSel){ e.preventDefault(); $('#piEdDel').click(); } });
+$('#piEdDone').onclick = () => { piEdIt.ov.forEach(o => { delete o._el; }); $('#piEd').hidden = true; piEdIt = null; piRender(); };
 const piDataBytes = s => { const b = atob(s.split(',')[1]); const u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return u; };
 $('#piSave').onclick = async () => {
   const btn = $('#piSave'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'جارٍ الحفظ…';
@@ -508,10 +609,26 @@ $('#piSave').onclick = async () => {
     }
     const first = PI.items.find(x => x.type === 'pdf'); const fp = first && copied[first.src + ':' + first.idx];
     const ref = fp ? fp.page.getSize() : {width:595.28, height:841.89};
+    const ovCache = {};
     const mode = $('#piSize').value, margin = $('#piMargin').checked ? 28 : 0;
     for(const it of PI.items){
-      if(it.type === 'pdf'){
-        const c = copied[it.src + ':' + it.idx]; c.page.setRotation(degrees((((c.rot + (it.rot||0)) % 360) + 360) % 360)); out.addPage(c.page);
+      if(it.type === 'pdf' || it.type === 'blank'){
+        let page;
+        if(it.type === 'pdf'){ const c = copied[it.src + ':' + it.idx]; c.page.setRotation(degrees((((c.rot + (it.rot||0)) % 360) + 360) % 360)); out.addPage(c.page); page = c.page; }
+        else page = out.addPage([ref.width, ref.height]);
+        for(const o of (it.ov || [])){
+          const emb = ovCache[o.src] || (ovCache[o.src] = o.png ? await out.embedPng(piDataBytes(o.src)) : await out.embedJpg(piDataBytes(o.src)));
+          const box = page.getCropBox(); const r = ((page.getRotation().angle % 360) + 360) % 360;
+          const dw = (r === 90 || r === 270) ? box.height : box.width, dh = (r === 90 || r === 270) ? box.width : box.height;
+          const X = o.x * dw, Y = o.y * dh; let u, v;
+          if(r === 90){ u = box.x + Y; v = box.y + X; }
+          else if(r === 180){ u = box.x + box.width - X; v = box.y + Y; }
+          else if(r === 270){ u = box.x + box.width - Y; v = box.y + box.height - X; }
+          else { u = box.x + X; v = box.y + box.height - Y; }
+          const w = o.w * dw, h = w * o.ar, a = r - o.rot, ar = a * Math.PI / 180;
+          const x = u - w/2*Math.cos(ar) + h/2*Math.sin(ar), y = v - w/2*Math.sin(ar) - h/2*Math.cos(ar);
+          page.drawImage(emb, {x, y, width:w, height:h, rotate:degrees(a)});
+        }
       }else{
         const emb = it.png ? await out.embedPng(piDataBytes(it.src)) : await out.embedJpg(piDataBytes(it.src));
         const sw = (it.rot||0) % 180 !== 0, iw = it.w, ih = it.h; // size of the page content before rotation
