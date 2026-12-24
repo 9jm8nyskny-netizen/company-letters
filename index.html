@@ -134,6 +134,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bul li::before{content:"";position:absolute;right:.6mm;top:calc(var(--lh) * .5em - .8mm);width:1.6mm;height:1.6mm;border-radius:50%;background:#111}
 .closing{text-align:center;font-weight:700;margin-top:2mm}
 .leftsign{text-align:left;margin-top:12mm;padding-left:18mm}
+.eng{direction:ltr;text-align:left;font-family:'Noto Sans','Segoe UI',Arial,sans-serif;font-size:calc(var(--fs) * .92)}
+.eng .para{direction:ltr;text-align:left;font-size:inherit}
+.eng .meta th{text-align:left;padding:0 2mm 0 0}
+.eng ol.num{direction:ltr;text-align:left;padding:0 0 0 7mm;margin-inline:0}
+.content .eng ol.num li{direction:ltr;text-align:left;padding:0 0 0 7mm}
+.content .eng ol.num li::before{right:auto;left:0}
+.content .eng ol.num{padding:0}
+.eng .leftsign{text-align:right;padding:0 18mm 0 0}
 .sign{position:relative;width:76mm;padding-bottom:10mm;text-align:center;display:flex;flex-direction:column;gap:.6mm;margin-top:2mm;font-weight:700}
 .stage.light .content *{font-weight:400!important}
 .stage.light .content .subject,.stage.light .content .subject *,.stage.light .content .doc-title,.stage.light .content .doc-title *,.stage.light .content b,.stage.light .content strong,.stage.light .content .meta,.stage.light .content .meta *,.stage.light .content .h3{font-weight:700!important}
@@ -1067,6 +1075,10 @@ const BUILTIN_TPLS = [
    to:'إلى / جميع الموظفين المقيمين في سكن الشركة   المحترمين ،،', title:'', subject:'تعميم بشأن تنظيم السكن',
    body:'السلام عليكم ورحمة الله وبركاته، وبعد:\nانطلاقاً من حرص الشركة على توفير بيئة سكنية منظمة ومريحة لجميع الموظفين، ومراعاةً لاختلاف أوقات العمل والراحة بينهم، نأمل من الجميع التقيد بما يلي:\n1. يُمنع منعاً باتاً جمع موظفين من شفتات مختلفة في غرفة واحدة.\n2. الالتزام بتنفيذ التعليمات وقرارات النقل الصادرة من إدارة الإسكان فور صدورها، ودون أي اعتراض.\nوفي حال عدم الالتزام بما ورد أعلاه، ستُتخذ بحق المخالف الإجراءات النظامية وفق لائحة الشركة المعتمدة.',
    closing:'شاكرين ومقدرين لكم تعاونكم،،', approveTitle:'', approveName:''},
+  {...HR_SIGN, id:'housing-shifts-en', ver:1, eng:true, leftSign:'Management', name:'تعميم السكن — إنجليزي', category:'شؤون الموظفين', showNo:false, light:true, toPos:'afterSubject', salutation:'', noSign:true,
+   to:'To: All Employees Residing in Company Accommodation', title:'', subject:'Circular on Accommodation Arrangements',
+   body:'Greetings,\nAs part of the Company\u2019s commitment to providing an organized and comfortable living environment for all employees, and in consideration of their different working and rest hours, everyone is kindly requested to comply with the following:\n1. Employees from different shifts are strictly prohibited from sharing the same room.\n2. All instructions and room transfer decisions issued by the Housing Department must be carried out immediately and without objection.\nAny employee who fails to comply with the above will be subject to disciplinary action in accordance with the Company\u2019s approved regulations.',
+   closing:'Thank you for your cooperation.', approveTitle:'', approveName:''},
   {...HR_SIGN, id:'final-settlement', ver:1, name:'تسوية مستحقات موظف (مخالصة نهائية)', category:'شؤون الموظفين', showNo:false, light:true, noSign:true, noImport:true, dense:true,
    to:'', title:'تسوية مستحقات موظف — Final Settlement', subject:'', salutation:'', closing:'',
    body:'| اسم الموظف | الجنسية | رقم الهوية / الإقامة |\n| {اسم الموظف} | {الجنسية} | {رقم الهوية} |\n## المستحقات\n| م | البيان | من | إلى | عدد الأيام | المبلغ |\n| =م | {بيان المستحق 1} | {من تاريخ 1} | {إلى تاريخ 1} | {عدد الأيام 1} | {مبلغ المستحق 1} |\n| =م | {بيان المستحق 2} | {من تاريخ 2} | {إلى تاريخ 2} | {عدد الأيام 2} | {مبلغ المستحق 2} |\n| =م | {بيان المستحق 3} | {من تاريخ 3} | {إلى تاريخ 3} | {عدد الأيام 3} | {مبلغ المستحق 3} |\n| =م | {بيان المستحق 4} | {من تاريخ 4} | {إلى تاريخ 4} | {عدد الأيام 4} | {مبلغ المستحق 4} |\n| =م | {بيان المستحق 5} | {من تاريخ 5} | {إلى تاريخ 5} | {عدد الأيام 5} | {مبلغ المستحق 5} |\n|  | إجمالي المستحقات |  |  |  | =المجموع |\n## الاستقطاعات\n| م | البيان | المبلغ |\n| =م | {بيان الاستقطاع 1} | {مبلغ الاستقطاع 1} |\n| =م | {بيان الاستقطاع 2} | {مبلغ الاستقطاع 2} |\n| =م | {بيان الاستقطاع 3} | {مبلغ الاستقطاع 3} |\n| =م | {بيان الاستقطاع 4} | {مبلغ الاستقطاع 4} |\n|  | إجمالي الاستقطاعات | =المجموع |\n## صافي المستحق\n| صافي المستحق (رقماً) | صافي المستحق (كتابةً) |\n| {صافي المستحق} ريال | {المبلغ كتابة} |\n## إقرار واستلام\nأقرّ أنا الموقّع أدناه/ {اسم الموظف}، وأنا بكامل الأهلية المعتبرة شرعاً ونظاماً وبمحض اختياري، بأنني استلمت كامل حقوقي النظامية والبالغة ({صافي المستحق}) ريال سعودي ({المبلغ كتابة} لا غير)، وباستلامي هذا المبلغ أكون قد أبرأت ذمة {اسم الشركة} إبراءً تاماً من أي حقوق أو مطالبات حتى تاريخه، ولا يحق لي مستقبلاً التقدم لأي جهة حكومية أو غيرها بأي مطالبة نظير مدة خدمتي، وعلى ذلك أُوقّع.\nالاسم: {اسم الموظف}      التوقيع: ........................................\nالبصمة: ........................................      التاريخ: ........................................',
@@ -1266,6 +1278,11 @@ function parseBody(text){
 const money = v => { const n = parseFloat(String(v).replace(/[^\d.]/g,'')); return isNaN(n) ? '' : n.toFixed(2); };
 
 /* ---------------- letter blocks ---------------- */
+function metaBlockEn(d){
+  const [y,m,dd] = String(d.date||'').split('-').map(Number); if(!y) return '';
+  const dt = new Date(y, m-1, dd), f = o => new Intl.DateTimeFormat('en-GB', o).format(dt);
+  return '<table class="meta"><tr><th>Date</th><td class="c">:</td><td>'+f({day:'numeric',month:'long',year:'numeric'})+'</td></tr><tr><th>Day</th><td class="c">:</td><td>'+f({weekday:'long'})+'</td></tr></table>';
+}
 function metaBlock(d){
   const dt = fmtDate(d.date);
   const rows = [['التاريخ', dt.g]];
@@ -1341,12 +1358,12 @@ function buildBlocks(){
   if(t === 'template'){
     const tp = curTpl(); const vals = (d.vals = d.vals || {})[tp.id] || {}; const auto = autoVals(d);
     const F = s => markPh(inline(fillTpl(s, vals, auto)));
-    if(tp.showMeta !== false) b.push(metaBlock(tp.showNo === false ? {...d, letterNo:''} : d));
+    if(tp.eng) b.push(metaBlockEn(d)); else if(tp.showMeta !== false) b.push(metaBlock(tp.showNo === false ? {...d, letterNo:''} : d));
     const toLines = String(tp.to||'').split('\n').map(s=>s.trim()).filter(Boolean);
     const toHtml = toLines.length ? '<div class="toblk">'+toLines.map(l=>'<div>'+F(l)+'</div>').join('')+'</div>' : '';
     if(toHtml && tp.toPos !== 'afterSubject') b.push(toHtml);
     if(tp.title) b.push('<div class="doc-title"><span>'+F(tp.title)+'</span></div>');
-    if(tp.subject) b.push('<div class="subject"><span>الموضوع / '+F(tp.subject)+'</span></div>');
+    if(tp.subject) b.push('<div class="subject"><span>'+(tp.eng ? 'Subject: ' : 'الموضوع / ')+F(tp.subject)+'</span></div>');
     if(toHtml && tp.toPos === 'afterSubject') b.push(toHtml);
     if(tp.salutation) b.push('<p class="bold">'+F(tp.salutation)+'</p>');
     b.push(...parseBody(fillTpl(tp.body, vals, auto)).map(markPh).map(h => tp.dense ? h.replace('class="ttbl"', 'class="ttbl dense"') : h));
@@ -1355,6 +1372,7 @@ function buildBlocks(){
     if(!tp.noSign) b.push(signBlock({html:'<div class="sl-co">'+F(tp.signCompany)+'</div><div class="sl2 sl-dept">'+F(tp.signDept)+'</div><div class="sl2 sl-name">'+F(tp.signName)+'</div>'}));
     if(tp.signGrid) b.push('<table class="sgrid"><tr>'+tp.signGrid.map(x => '<th>'+F(x)+'</th>').join('')+'</tr><tr>'+tp.signGrid.map(() => '<td></td>').join('')+'</tr></table>');
     if(tp.approveTitle || tp.approveName) b.push('<div class="approve">'+(tp.approveTitle ? '<div>'+F(tp.approveTitle)+'</div>' : '')+(tp.approveName ? '<div class="sl2">'+F(tp.approveName)+'</div>' : '')+(tp.noDots ? '' : '<div class="dots">..........................................................................</div>')+'</div>');
+    if(tp.eng) b.forEach((h, i) => { if(typeof h === 'string') b[i] = '<div class="eng">'+h+'</div>'; });
   }
   if(t === 'clearance'){
     const dt = fmtDate(d.date);
